@@ -50,8 +50,30 @@ services:
     image: blue.admin_auth:local
     build:
       context: ../blue.admin_auth
+    depends_on:
+      postgres:
+        condition: service_healthy
+        
     environment:
       SPRING_PROFILES_ACTIVE: dev
+      SPRING_CONFIG_IMPORT: "configtree:/run/secrets/"
+
+      AUTH_DB_URL: jdbc:postgresql://postgres:5432/admin_auth_db
+      AUTH_DB_RUNTIME_USER: admin_auth_runtime
+      AUTH_DB_MIGRATION_USER: admin_auth_migration
+
+      AUTH_JWT_PRIVATE_KEY_PATH: /run/auth-keys/jwt-private.pem
+      AUTH_JWT_PUBLIC_KEY_PATH: /run/auth-keys/jwt-public.pem
+      AUTH_JWT_KEY_ID: admin-auth-dev-01
+
+      AUTH_ISSUER: http://localhost:12200
+
+    secrets:
+      - source: admin_auth_runtime_password
+        target: AUTH_DB_RUNTIME_PASSWORD
+      - source: admin_auth_migration_password
+        target: AUTH_DB_MIGRATION_PASSWORD
+
     volumes:
       - type: bind
         source: ${AUTH_DEV_CONFIG:?Set AUTH_DEV_CONFIG}
@@ -59,6 +81,14 @@ services:
         read_only: true
         bind:
           create_host_path: false
+
+      - type: bind
+        source: ../blue.admin_auth/secrets/admin-auth
+        target: /run/auth-keys
+        read_only: true
+        bind:
+          create_host_path: false
+
     ports:
       - "127.0.0.1:12200:12200"
     networks:
